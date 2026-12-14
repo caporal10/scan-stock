@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.APP_VERSION = '23/11 12:10';</script>
+<script>window.APP_VERSION = '14/12 12:45';</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
@@ -802,6 +802,9 @@ const DEFAULT_FIELDS = ['Article', 'Couleur', 'Magasin', '@dims', 'Fournisseur',
 const fieldVal = (i, k) => k === '@dims' ? dims(i) : show(i, k);
 const monoKey = k => /No_|Ref_|BP_/.test(k);
 const LIEU = { D: 'Magasin', P: 'Dépôt' };
+// Zone à afficher : un article en démo (Type_Stock D = magasin) garde souvent l'ancienne localité du dépôt, on ne l'affiche pas (sauf localité de prêt)
+const isDemoMag = i => show(i, 'Type_Stock').toUpperCase() === 'D';
+const zoneOf = i => { const l = show(i, 'Localite') || ''; return isDemoMag(i) && !/^pr[eêé]t/i.test(l) ? '' : l; };
 function lieuPill(i) {
   if (isPretable(i) && !pretInfo(i)) return (() => { const t = show(i, 'Type_Stock').toUpperCase(); return (t ? `<span class="pill lieu">${esc(LIEU[t] || t)}</span>` : '') + '<span class="pill ok">Prêtable</span>'; })(); const t = show(i, 'Type_Stock').toUpperCase(); return t ? `<span class="pill lieu">${esc(LIEU[t] || t)}</span>` : ''; }
 function statutLine(i) {
@@ -821,7 +824,7 @@ function ficheHTML(i) {
   const e = show(i, 'Etat_Stock'), cls = ETAT_CLS[e] || '';
   const nat = show(i, 'Nature_stock');
   let h = `<article class="fiche" style="--st:${ETAT_VAR[cls] || 'var(--muted)'}"><div class="fiche-head">
-    <div class="fiche-top"><span class="ns">${esc(show(i,'No_Stock'))}</span>${lieuPill(i)}${show(i,'Localite') && !pretInfo(i) ? `<span class="loc">${esc(show(i,'Localite'))}</span>` : ''}</div>
+    <div class="fiche-top"><span class="ns">${esc(show(i,'No_Stock'))}</span>${lieuPill(i)}${zoneOf(i) && !pretInfo(i) ? `<span class="loc">${esc(zoneOf(i))}</span>` : ''}</div>
     <div class="modele">${esc(show(i,'Modele') || show(i,'Article') || 'Sans libellé')}</div>
     ${statutLine(i)}
   </div>`;
@@ -1170,7 +1173,7 @@ const isPretable = i => /^pr[eêé]t$/i.test(show(i, 'Nature_stock'));
 const ENSEIGNE = { RB: 'Roche Bobois', CC: 'Cuir Center' };
 let pretView = 'out', pretMotif = '', pretEns = '';
 function pretItem(i, extra) {
-  return `<button class="item" data-fiche="${i}"><span class="t">${esc(show(i,'Modele') || show(i,'Article'))}</span><span class="m"><span class="mono">${esc(show(i,'No_Stock'))}</span>${extra ? ' · ' + extra : ''}</span><span class="r">${show(i,'Localite') && !pretInfo(i) ? `<span class="loc">${esc(show(i,'Localite'))}</span>` : ''}</span></button>`;
+  return `<button class="item" data-fiche="${i}"><span class="t">${esc(show(i,'Modele') || show(i,'Article'))}</span><span class="m"><span class="mono">${esc(show(i,'No_Stock'))}</span>${extra ? ' · ' + extra : ''}</span><span class="r">${zoneOf(i) && !pretInfo(i) ? `<span class="loc">${esc(zoneOf(i))}</span>` : ''}</span></button>`;
 }
 function renderPret() {
   const el = $('#v-pret'); if (!D) return;
@@ -1524,16 +1527,19 @@ function livInFn() {
   return i => ensOK(i) && inLiv0(i);
 }
 /* ---------- Export des livraisons : une ligne par article (Date | Client | Fournisseur | Modèle | Zone) ---------- */
-let expDays = new Set(), expHideLiv = true;
+let expDays = new Set(), expHideLiv = true, expTours = new Set(); // expTours vide = toutes les tournées
 // Articles déjà en zone de livraison (1, 2, 3… : toute zone « LIV » suivie d’un numéro) (localité « LIVRAISON 1 », « ZDM-LIV2 », « Zone livraison 1 »…)
-const enZoneLiv = i => /\bliv[a-zé]*\W*\d+\b/i.test(show(i, 'Localite') || '');
-function livExpFn() { const inLiv = livInFn(); return i => inLiv(i) && !(expHideLiv && enZoneLiv(i)); }
+const enZoneLiv = i => /\bliv[a-zé]*\W*\d+\b/i.test(zoneOf(i));
+const tourOf = i => show(i, 'Tournee') || 'Sans tournée';
+const expTourOK = i => !expTours.size || expTours.has(tourOf(i));
+function livExpFn() { const inLiv = livInFn(); return i => inLiv(i) && expTourOK(i) && !(expHideLiv && enZoneLiv(i)); }
 function openLivExport() {
   const today = daySerial(new Date()), byDay = livIndex(), inLiv = livExpFn();
   const cnt = n => (byDay.get(n) || []).filter(inLiv).length;
   const lundi = today - ((serialDate(today).getDay() + 6) % 7);
   const days = []; for (let k = 0; k < 21; k++) { const n = lundi + k; if (serialDate(n).getDay() !== 0) days.push(n); }
   if (!expDays.size) expDays = new Set([livDay]);
+  expTours = new Set(livTour ? [livTour] : []); // part de la tournée affichée à l'écran
   const quick = {
     auj: [today], dem: [today + 1],
     sem: [0, 1, 2, 3, 4, 5].map(k => lundi + k).filter(n => n >= today),
@@ -1541,18 +1547,26 @@ function openLivExport() {
   };
   const draw = () => {
     const tot = [...expDays].reduce((a, n) => a + cnt(n), 0), inAll = livInFn();
-    const hid = [...expDays].reduce((a, n) => a + (byDay.get(n) || []).filter(i => inAll(i) && enZoneLiv(i)).length, 0);
+    const hid = [...expDays].reduce((a, n) => a + (byDay.get(n) || []).filter(i => inAll(i) && expTourOK(i) && enZoneLiv(i)).length, 0);
+    // tournées présentes sur les jours choisis (+ celles déjà cochées)
+    const tc = new Map(); [...expDays].forEach(n => (byDay.get(n) || []).filter(i => inAll(i) && !(expHideLiv && enZoneLiv(i))).forEach(i => { const t = tourOf(i); tc.set(t, (tc.get(t) || 0) + 1); }));
+    expTours.forEach(t => { if (!tc.has(t)) tc.set(t, 0); });
+    const tn = [...tc.keys()].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
     $('#sheet-in').querySelector('#ex-body').innerHTML = `
       <div class="panel"><h3 style="margin:0">Jours</h3>
         <div class="chips">${[['auj', 'Aujourd\u2019hui'], ['dem', 'Demain'], ['sem', 'Cette semaine'], ['proch', 'Semaine prochaine']].map(([k, l]) => `<button class="chip" data-q="${k}" aria-pressed="${quick[k].length && quick[k].every(n => expDays.has(n)) && expDays.size === quick[k].length}">${l}</button>`).join('')}</div>
         ${[0, 1, 2].map(w => `<div class="chips">${days.slice(w * 6, w * 6 + 6).map(n => `<button class="chip" data-d="${n}" aria-pressed="${expDays.has(n)}" ${n < today ? 'style="opacity:.55"' : ''}>${esc(fmtSerial(n, { weekday: 'short', day: 'numeric' }))} · <b>${cnt(n)}</b></button>`).join('')}</div>`).join('')}
         <p class="hint">Touchez un jour pour l\u2019ajouter ou l\u2019enlever. Le chiffre = nombre d\u2019articles. ${esc(profil().label || '')}</p></div>
+      <div class="panel"><h3 style="margin:0">Tournées</h3>
+        <div class="chips"><button class="chip" data-tr="" aria-pressed="${!expTours.size}">Toutes</button>${tn.map(t => `<button class="chip" data-tr="${esc(t)}" aria-pressed="${expTours.has(t)}">${esc(t)} · <b>${tc.get(t)}</b></button>`).join('')}</div>
+        <p class="hint">${tn.length ? 'Touchez une ou plusieurs tournées. « Toutes » exporte tout. Le chiffre = nombre d\u2019articles.' : 'Aucune tournée sur ces jours.'}</p></div>
       <div class="panel"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="ex-hideliv" ${expHideLiv ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--accent)"><span><b>Masquer les articles déjà en zone livraison (1, 2, 3…)</b><br><span class="hint">${hid} article${hid > 1 ? 's' : ''} en zone livraison sur ces jours${expHideLiv && hid ? ' (masqué' + (hid > 1 ? 's' : '') + ')' : ''}.</span></span></label></div>
       <div class="panel"><h3 style="margin:0">Format · ${tot} article${tot > 1 ? 's' : ''}</h3>
         <div class="chips"><button class="btn primary" id="ex-img" ${tot ? '' : 'disabled'}>Image (à envoyer)</button><button class="btn" id="ex-xls" ${tot ? '' : 'disabled'}>Fichier Excel</button></div></div>`;
     const b = $('#sheet-in');
     b.querySelectorAll('[data-d]').forEach(x => x.onclick = () => { const n = +x.dataset.d; expDays.has(n) ? expDays.delete(n) : expDays.add(n); draw(); });
     b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { expDays = new Set(quick[x.dataset.q]); draw(); });
+    b.querySelectorAll('[data-tr]').forEach(x => x.onclick = () => { const t = x.dataset.tr; if (!t) expTours.clear(); else expTours.has(t) ? expTours.delete(t) : expTours.add(t); draw(); });
     b.querySelector('#ex-hideliv').onchange = e => { expHideLiv = e.target.checked; draw(); };
     const ex = b.querySelector('#ex-img'), xl = b.querySelector('#ex-xls');
     if (ex) ex.onclick = () => livExport('img'); if (xl) xl.onclick = () => livExport('xls');
@@ -1565,7 +1579,7 @@ function livExportRows() {
   [...expDays].sort((a, b) => a - b).forEach(n => {
     const its = (byDay.get(n) || []).filter(inLiv);
     its.sort((a, b) => ((creneauMin(a) - creneauMin(b)) || 0) || (show(a, 'Nom_Client') || '').localeCompare(show(b, 'Nom_Client') || '', 'fr') || (show(a, 'Modele') || '').localeCompare(show(b, 'Modele') || '', 'fr'));
-    its.forEach(i => out.push({ n, slot: D.creneau ? (show(i, D.creneau) || '') : '', client: show(i, 'Nom_Client') || '', fourn: show(i, 'Fournisseur') || '', modele: show(i, 'Modele') || show(i, 'Article') || '', lieu: (t => LIEU[t] || t)(show(i, 'Type_Stock').toUpperCase()), zone: show(i, 'Localite') || '' }));
+    its.forEach(i => out.push({ n, slot: D.creneau ? (show(i, D.creneau) || '') : '', client: show(i, 'Nom_Client') || '', fourn: show(i, 'Fournisseur') || '', modele: show(i, 'Modele') || show(i, 'Article') || '', lieu: (t => LIEU[t] || t)(show(i, 'Type_Stock').toUpperCase()), zone: zoneOf(i) }));
   });
   return out;
 }
@@ -1583,8 +1597,9 @@ async function shareFile(blob, name) {
 }
 function livExport(kind) {
   const rows = livExportRows(), title = livExportTitle(), d = [...expDays].sort((a, b) => a - b);
-  const sub = [profil().label, rows.length + ' article' + (rows.length > 1 ? 's' : ''), D.meta ? 'données du ' + fmtDT(freshness().when) : ''].filter(Boolean).join(' · ');
-  const fname = 'Livraisons-' + fmtSerial(d[0], { day: '2-digit', month: '2-digit' }).replace('/', '-') + (d.length > 1 ? '-au-' + fmtSerial(d[d.length - 1], { day: '2-digit', month: '2-digit' }).replace('/', '-') : '');
+  const trs = [...expTours].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+  const sub = [trs.length ? 'Tournée' + (trs.length > 1 ? 's ' : ' ') + trs.join(', ') : '', profil().label, rows.length + ' article' + (rows.length > 1 ? 's' : ''), D.meta ? 'données du ' + fmtDT(freshness().when) : ''].filter(Boolean).join(' · ');
+  const fname = 'Livraisons-' + fmtSerial(d[0], { day: '2-digit', month: '2-digit' }).replace('/', '-') + (d.length > 1 ? '-au-' + fmtSerial(d[d.length - 1], { day: '2-digit', month: '2-digit' }).replace('/', '-') : '') + (trs.length ? '-' + trs.join('-').replace(/[^\w-]+/g, '') : '');
   if (kind === 'xls') {
     const aoa = [[title], [sub], [], ['Date', 'Heure', 'Client', 'Fournisseur', 'Modèle', 'Lieu', 'Zone']];
     rows.forEach(r => aoa.push([serialDate(r.n), r.slot, r.client, r.fourn, r.modele, r.lieu, r.zone]));
@@ -1668,7 +1683,7 @@ function renderLiv() {
       const f = is.find(i => isFinite(creneauMin(i))) ?? is[0];
       const cr = slotText(f);
       return `<div class="bl"><div class="bl-h">${D.creneau ? `<span class="slot${cr ? '' : ' vide'}">${cr ? esc(cr) : 'Créneau ?'}</span>` : ''}<span class="cli">${esc(show(f, 'Nom_Client') || 'Client non renseigné')}</span><span class="meta">${[show(f, 'Ville_Client') ? '<b class="ville">' + esc(((show(f, 'CP_Client') || '') + ' ' + show(f, 'Ville_Client')).trim()) + '</b>' : '', esc(show(f, 'Magasin'))].filter(Boolean).join(' · ')}</span><span class="meta">${[show(f, 'No_BL') ? 'BL <span class="mono">' + esc(show(f, 'No_BL')) + '</span>' : '', show(f, 'No_cde_client') ? 'Cde <span class="mono">' + esc(show(f, 'No_cde_client')) + '</span>' : ''].filter(Boolean).join(' · ')}</span></div>
-        ${is.map(i => `<button class="item" data-fiche="${i}"><span class="t">${esc(show(i, 'Modele') || show(i, 'Article'))}</span><span class="m"><span class="mono">${esc(show(i, 'No_Stock'))}</span>${show(i, 'Article') && show(i, 'Modele') ? ' · ' + esc(show(i, 'Article')) : ''}</span><span class="r">${show(i, 'Etat_Stock') !== 'Livraison en cours' ? etatPill(i) : ''}<span class="loc${show(i, 'Localite') ? '' : ' vide'}">${esc(show(i, 'Localite') || 'Sans localité')}</span></span></button>`).join('')}</div>`;
+        ${is.map(i => `<button class="item" data-fiche="${i}"><span class="t">${esc(show(i, 'Modele') || show(i, 'Article'))}</span><span class="m"><span class="mono">${esc(show(i, 'No_Stock'))}</span>${show(i, 'Article') && show(i, 'Modele') ? ' · ' + esc(show(i, 'Article')) : ''}</span><span class="r">${show(i, 'Etat_Stock') !== 'Livraison en cours' ? etatPill(i) : ''}${isDemoMag(i) && !zoneOf(i) ? '<span class="loc vide">En magasin (démo)</span>' : `<span class="loc${zoneOf(i) ? '' : ' vide'}">${esc(zoneOf(i) || 'Sans localité')}</span>`}</span></button>`).join('')}</div>`;
     }).join('');
     const tot = montantHT(tours.get(t));
     return `<section class="tournee"><div class="tournee-h"><h2>${esc(t)}</h2>${tot ? `<span class="tot" title="${esc(tot.label)}">${esc(fmtEUR0(tot.v))} <small>${esc(tot.short)}</small></span>` : ''}<span class="count">${bls.size} livraison${bls.size > 1 ? 's' : ''} · ${tours.get(t).length} article${tours.get(t).length > 1 ? 's' : ''}</span></div>${blHTML}</section>`;
