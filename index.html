@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.APP_VERSION = '15/12 08:10';</script>
+<script>window.APP_VERSION = '15/12 11:35';</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
@@ -1741,7 +1741,7 @@ function zoneItems(z) {
 }
 // PDF A4 vectoriel (codes-barres nets à l'impression), polices standard Helvetica / Courier
 function zonePDF(label, is) {
-  const PW = 595.28, PH = 841.89, M = 30, RH = 66, TOP = 74, PER = Math.floor((PH - M - TOP - 18) / RH);
+  const PW = 595.28, PH = 841.89, M = 30, RH = 62, TOP = 82, PER = Math.floor((PH - M - TOP - 18) / RH);
   const W1252 = { 8364: 128, 8218: 130, 402: 131, 8222: 132, 8230: 133, 8224: 134, 8225: 135, 710: 136, 8240: 137, 352: 138, 8249: 139, 338: 140, 381: 142, 8216: 145, 8217: 146, 8220: 147, 8221: 148, 8226: 149, 8211: 150, 8212: 151, 732: 152, 8482: 153, 353: 154, 8250: 155, 339: 156, 382: 158, 376: 159 };
   const enc = s => [...String(s)].map(ch => { const c = ch.codePointAt(0); const b = c < 128 || (c >= 160 && c < 256) ? c : W1252[c] || 63; const t = String.fromCharCode(b); return t === '(' || t === ')' || t === '\\' ? '\\' + t : t; }).join('');
   const cv = document.createElement('canvas').getContext('2d');
@@ -1756,9 +1756,10 @@ function zonePDF(label, is) {
     const o = [];
     txt(o, 'HB', 18, M, M + 18, 'Zone ' + label);
     txt(o, 'H', 9.5, M, M + 34, sub + (tot > 1 ? ` · page ${p + 1}/${tot}` : ''), 0.35);
-    o.push(`0.6 G 0.8 w ${M} ${n2(PH - (TOP - 8))} m ${n2(PW - M)} ${n2(PH - (TOP - 8))} l S`);
+    [['Code-barre', M], ['Modèle', M + 140], ['Client (si réservé)', M + 385]].forEach(([t, x]) => txt(o, 'HB', 9.5, x, TOP - 2, t, 0.35));
+    o.push(`0.6 G 0.8 w ${M} ${n2(PH - (TOP + 4))} m ${n2(PW - M)} ${n2(PH - (TOP + 4))} l S`);
     is.slice(p * PER, (p + 1) * PER).forEach((i, k) => {
-      const y = TOP + k * RH, ns = show(i, 'No_Stock'), code = eanOf(ns), mw = 1.02, bx = M + 8, bh = 38;
+      const y = TOP + 8 + k * RH, ns = show(i, 'No_Stock'), code = eanOf(ns), mw = 1.02, bx = M + 8, bh = 38;
       if (code) {
         const bits = eanBits(code); let r = 0;
         o.push('0 g');
@@ -1772,14 +1773,10 @@ function zonePDF(label, is) {
       } else {
         txt(o, 'H', 9, bx, y + 28, 'Pas de code-barre (N° ' + (ns || '?') + ')', 0.4);
       }
-      const tx = M + 128, tw = PW - M - tx;
-      const nsW = wid(ns, 'CB', 11.5) + 8;
-      txt(o, 'CB', 11.5, tx, y + 17, ns);
-      txt(o, 'HB', 11.5, tx + nsW, y + 17, fit(show(i, 'Modele') || show(i, 'Article'), 'HB', 11.5, tw - nsW));
-      const l2 = [show(i, 'Modele') ? show(i, 'Article') : '', show(i, 'Couleur'), dims(i)].filter(Boolean).join(' · ');
-      txt(o, 'H', 9.5, tx, y + 32, fit(l2, 'H', 9.5, tw));
-      const l3 = [show(i, 'Fournisseur'), show(i, 'Magasin'), show(i, 'Etat_Stock'), show(i, 'Nom_Client') ? 'Client : ' + show(i, 'Nom_Client') : ''].filter(Boolean).join(' · ');
-      txt(o, 'H', 9, tx, y + 46, fit(l3, 'H', 9, tw), 0.3);
+      const c2 = M + 140, c3 = M + 385, w2 = c3 - c2 - 12, w3 = PW - M - c3;
+      txt(o, 'HB', 11.5, c2, y + 22, fit(show(i, 'Modele') || show(i, 'Article'), 'HB', 11.5, w2));
+      txt(o, 'H', 9, c2, y + 36, fit([show(i, 'Modele') ? show(i, 'Article') : '', show(i, 'Couleur')].filter(Boolean).join(' · '), 'H', 9, w2), 0.35);
+      if (/r[ée]serv/i.test(show(i, 'Etat_Stock')) && show(i, 'Nom_Client')) txt(o, 'HB', 11.5, c3, y + 22, fit(show(i, 'Nom_Client'), 'HB', 11.5, w3));
       o.push(`0.85 G 0.5 w ${M} ${n2(PH - (y + RH - 2))} m ${n2(PW - M)} ${n2(PH - (y + RH - 2))} l S`);
     });
     pages.push(o.join('\n'));
