@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.APP_VERSION = '15/12 11:35';</script>
+<script>window.APP_VERSION = '22/12 16:00';</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
@@ -1756,7 +1756,7 @@ function zonePDF(label, is) {
     const o = [];
     txt(o, 'HB', 18, M, M + 18, 'Zone ' + label);
     txt(o, 'H', 9.5, M, M + 34, sub + (tot > 1 ? ` · page ${p + 1}/${tot}` : ''), 0.35);
-    [['Code-barre', M], ['Modèle', M + 140], ['Client (si réservé)', M + 385]].forEach(([t, x]) => txt(o, 'HB', 9.5, x, TOP - 2, t, 0.35));
+    [['Code-barre', M], ['Modèle', M + 140], ['Client (réservé ou en livraison)', M + 385]].forEach(([t, x]) => txt(o, 'HB', 9.5, x, TOP - 2, t, 0.35));
     o.push(`0.6 G 0.8 w ${M} ${n2(PH - (TOP + 4))} m ${n2(PW - M)} ${n2(PH - (TOP + 4))} l S`);
     is.slice(p * PER, (p + 1) * PER).forEach((i, k) => {
       const y = TOP + 8 + k * RH, ns = show(i, 'No_Stock'), code = eanOf(ns), mw = 1.02, bx = M + 8, bh = 38;
@@ -1776,7 +1776,7 @@ function zonePDF(label, is) {
       const c2 = M + 140, c3 = M + 385, w2 = c3 - c2 - 12, w3 = PW - M - c3;
       txt(o, 'HB', 11.5, c2, y + 22, fit(show(i, 'Modele') || show(i, 'Article'), 'HB', 11.5, w2));
       txt(o, 'H', 9, c2, y + 36, fit([show(i, 'Modele') ? show(i, 'Article') : '', show(i, 'Couleur')].filter(Boolean).join(' · '), 'H', 9, w2), 0.35);
-      if (/r[ée]serv/i.test(show(i, 'Etat_Stock')) && show(i, 'Nom_Client')) txt(o, 'HB', 11.5, c3, y + 22, fit(show(i, 'Nom_Client'), 'HB', 11.5, w3));
+      if (/r[ée]serv|livraison en cours/i.test(show(i, 'Etat_Stock')) && show(i, 'Nom_Client')) txt(o, 'HB', 11.5, c3, y + 22, fit(show(i, 'Nom_Client'), 'HB', 11.5, w3));
       o.push(`0.85 G 0.5 w ${M} ${n2(PH - (y + RH - 2))} m ${n2(PW - M)} ${n2(PH - (y + RH - 2))} l S`);
     });
     pages.push(o.join('\n'));
