@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.APP_VERSION = '24/12 13:20';</script>
+<script>window.APP_VERSION = '24/12 14:20';</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
@@ -1467,6 +1467,7 @@ function openSettings() {
       <label class="toggle"><span>Bip sonore au scan</span><input type="checkbox" id="set-son" ${settings.son ? 'checked' : ''}></label>
       <label class="toggle"><span>Vibration (Android)</span><input type="checkbox" id="set-vib" ${settings.vib ? 'checked' : ''}></label>
     </div>
+    ${D ? `<p class="hint" style="text-align:center">Alerte commande non soldée : ${D.col.Reste_Du != null ? 'active' : 'en attente, colonne <span class="mono">Reste_Du</span> absente du fichier'}</p>` : ''}
     <p class="hint" style="text-align:center">Version de l\u2019appli : <span class="mono">${esc(window.APP_VERSION || 'dev')}</span></p>
     <div class="panel"><h3>Mode de scan</h3><p class="lead">${liveOK ? 'Caméra en direct disponible.' : "Dans cette vue, la caméra en direct n'est pas autorisée : le scan passe par une photo. Une douchette Bluetooth fonctionne aussi dans le champ de saisie."}</p></div>`);
   $('#set-reload').onclick = () => { closeSheet(); pickFile(); };
@@ -1802,10 +1803,11 @@ function zonePDF(label, is) {
   const bytes = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) bytes[k] = s.charCodeAt(k) & 255;
   shareFile(new Blob([bytes], { type: 'application/pdf' }), 'Zone-' + label.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') + '.pdf');
 }
-// Reste dû TTC d'une livraison (colonne Reste_Du, un montant par commande) ; null si la colonne n'est pas dans le fichier. Moins de 1 € = arrondi, considéré soldé.
+// Reste dû TTC d'une livraison (colonne Reste_Du, un montant par commande) ; null si la colonne n'est pas dans le fichier. Moins de 1 € = arrondi, considéré soldé. Livraisons pour (le) compte : jamais d'alerte.
+const pourCompte = i => /pour\s+(le\s+)?compte/i.test(show(i, 'Type_vente'));
 function resteDu(list) {
   if (D.col.Reste_Du == null) return null;
-  const parCde = new Map(); list.forEach(i => { const v = V(i, 'Reste_Du'); if (typeof v === 'number') parCde.set(show(i, 'No_cde_client'), v); });
+  const parCde = new Map(); list.forEach(i => { if (pourCompte(i)) return; const v = V(i, 'Reste_Du'); if (typeof v === 'number') parCde.set(show(i, 'No_cde_client'), v); });
   let s = 0; parCde.forEach(v => { if (v >= 1) s += v; });
   return s;
 }
