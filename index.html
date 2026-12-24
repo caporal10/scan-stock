@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.APP_VERSION = '22/12 16:00';</script>
+<script>window.APP_VERSION = '24/12 13:20';</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
@@ -146,6 +146,8 @@ dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
 .bl-h .meta{color:var(--muted);font-size:12.5px;flex-basis:100%}
 .bl-h .meta:empty{display:none}
 .bl-h .ville{color:var(--ink);font-weight:600}
+.bl-du{padding:8px 14px;background:var(--bad-bg);color:var(--bad);border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.liv-du{margin-top:8px;padding:10px 14px;border-radius:var(--r);background:var(--bad-bg);color:var(--bad);font-size:14px;font-weight:600}
 .bl .item{border-bottom:1px solid var(--line)}
 .bl .item:last-child{border-bottom:0}
 .bl .item{grid-template-columns:minmax(0,1fr) auto}
@@ -538,7 +540,7 @@ function show(i, name) {
   const v = V(i, name); if (isEmpty(v)) return '';
   if (isTimeCol(name) && typeof v === 'number') { const m = timeMin(v); if (m != null) return String(Math.floor(m / 60)).padStart(2, '0') + 'h' + String(m % 60).padStart(2, '0'); }
   if (D.dateCols.has(D.col[name])) return fmtDate(v);
-  if (name === 'Prix_revient' || name === 'Prix_vente_HT') return fmtEUR(v);
+  if (name === 'Prix_revient' || name === 'Prix_vente_HT' || name === 'Reste_Du') return fmtEUR(v);
   return String(v).trim();
 }
 function dims(i) {
@@ -807,7 +809,7 @@ const ETAT_VAR = { ok: 'var(--ok)', info: 'var(--info)', warn: 'var(--warn)', ba
 const GROUPS = [
   ['Article', [['Enseigne'],['Magasin'],['Fournisseur'],['Ref_Fourn','Réf. fournisseur'],['Categorie','Catégorie'],['Couleur'],['Complement_Stock','Complément'],['@dims','Dimensions'],['Famille'],['Sous_famille','Sous-famille'],['Socite','Société']]],
   ['Stock', [['Type_Stock','Type de stock'],['Nature_stock','Nature'],['Localite','Localité'],['date_entree_initiale','Entrée initiale'],['Date_Dernier_Mouvement','Dernier mouvement'],['Scan_date','Dernier scan'],['Prix_revient','Prix de revient']]],
-  ['Commande client', [['Nom_Client','Client'],['Ville_Client','Ville'],['No_cde_client','N° commande'],['Date_Cde_Clientr','Date commande'],['Vendeur','Vendeur'],['Type_vente','Type de vente'],['Prix_vente_HT','Prix de vente HT'],['BP_Cde_Client','BP'],['No_BL','N° BL'],['Date_BL','Date BL'],['Tournee','Tournée']]],
+  ['Commande client', [['Nom_Client','Client'],['Ville_Client','Ville'],['No_cde_client','N° commande'],['Date_Cde_Clientr','Date commande'],['Vendeur','Vendeur'],['Type_vente','Type de vente'],['Prix_vente_HT','Prix de vente HT'],['Reste_Du','Reste dû TTC'],['BP_Cde_Client','BP'],['No_BL','N° BL'],['Date_BL','Date BL'],['Tournee','Tournée']]],
   ['Commande fournisseur', [['No_cde_fourn','N° commande'],['Date_cde_fourn','Date'],['date_confirmation','Confirmation'],['Magasin_cde_fourn','Magasin'],['Intitule_cde_fourn','Intitulé']]],
   ['Transfert', [['No_transfert','N° transfert'],['Date_transfert','Date'],['Titre_transfert1','Titre'],['Titre_transfert2','Suite']]]
 ];
@@ -820,9 +822,9 @@ const FIELD_LABELS = {
   Nom_Client:'Client', No_cde_client:'N° cde client', Date_Cde_Clientr:'Date cde client', BP_Cde_Client:'BP client', No_BL:'N° BL', Date_BL:'Date BL', Tournee:'Tournée',
   No_cde_fourn:'N° cde fournisseur', Date_cde_fourn:'Date cde fournisseur', date_confirmation:'Confirmation fournisseur', Magasin_cde_fourn:'Magasin cde fournisseur', Intitule_cde_fourn:'Intitulé cde fournisseur',
   No_transfert:'N° transfert', Date_transfert:'Date transfert', Titre_transfert1:'Titre transfert', Titre_transfert2:'Titre transfert (suite)',
-  Prix_vente_HT:'Prix de vente HT', Vendeur:'Vendeur', Type_vente:'Type de vente', CP_Client:'Code postal client', Ville_Client:'Ville client', heure_debut:'Créneau début', heure_fin:'Créneau fin'
+  Prix_vente_HT:'Prix de vente HT', Reste_Du:'Reste dû TTC', Vendeur:'Vendeur', Type_vente:'Type de vente', CP_Client:'Code postal client', Ville_Client:'Ville client', heure_debut:'Créneau début', heure_fin:'Créneau fin'
 };
-const KNOWN_COLS = new Set(['Enseigne','Socite','Magasin','Fournisseur','Modele','Article','Ref_Fourn','Categorie','Couleur','Dim_1','Dim_2','Dim_3','No_Stock','Etat_Stock','Type_Stock','date_entree_initiale','Date_Dernier_Mouvement','Prix_revient','Nature_stock','Complement_Stock','Localite','Scan_date','Famille','Sous_famille','No_cde_client','Date_Cde_Clientr','Nom_Client','BP_Cde_Client','No_BL','Date_BL','Tournee','Magasin_cde_fourn','No_cde_fourn','Date_cde_fourn','date_confirmation','Intitule_cde_fourn','No_transfert','Date_transfert','Titre_transfert1','Titre_transfert2','Prix_vente_HT','Vendeur','Type_vente','CP_Client','Ville_Client','heure_debut','heure_fin']);
+const KNOWN_COLS = new Set(['Enseigne','Socite','Magasin','Fournisseur','Modele','Article','Ref_Fourn','Categorie','Couleur','Dim_1','Dim_2','Dim_3','No_Stock','Etat_Stock','Type_Stock','date_entree_initiale','Date_Dernier_Mouvement','Prix_revient','Nature_stock','Complement_Stock','Localite','Scan_date','Famille','Sous_famille','No_cde_client','Date_Cde_Clientr','Nom_Client','BP_Cde_Client','No_BL','Date_BL','Tournee','Magasin_cde_fourn','No_cde_fourn','Date_cde_fourn','date_confirmation','Intitule_cde_fourn','No_transfert','Date_transfert','Titre_transfert1','Titre_transfert2','Prix_vente_HT','Vendeur','Type_vente','CP_Client','Ville_Client','heure_debut','heure_fin','Reste_Du']);
 const DEFAULT_FIELDS = ['Article', 'Couleur', 'Magasin', '@dims', 'Fournisseur', 'Nom_Client', 'No_cde_client'];
 const fieldVal = (i, k) => k === '@dims' ? dims(i) : show(i, k);
 const monoKey = k => /No_|Ref_|BP_/.test(k);
@@ -1800,6 +1802,13 @@ function zonePDF(label, is) {
   const bytes = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) bytes[k] = s.charCodeAt(k) & 255;
   shareFile(new Blob([bytes], { type: 'application/pdf' }), 'Zone-' + label.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') + '.pdf');
 }
+// Reste dû TTC d'une livraison (colonne Reste_Du, un montant par commande) ; null si la colonne n'est pas dans le fichier. Moins de 1 € = arrondi, considéré soldé.
+function resteDu(list) {
+  if (D.col.Reste_Du == null) return null;
+  const parCde = new Map(); list.forEach(i => { const v = V(i, 'Reste_Du'); if (typeof v === 'number') parCde.set(show(i, 'No_cde_client'), v); });
+  let s = 0; parCde.forEach(v => { if (v >= 1) s += v; });
+  return s;
+}
 function renderLiv() {
   const today = daySerial(new Date());
   if (livDay == null) livDay = settings.livJour === 'auj' ? today : today + 1;
@@ -1825,8 +1834,13 @@ function renderLiv() {
   if (livTour && !tours.has(livTour)) { if (items.length) absent = livTour; livTour = ''; }
   const nbBL = l => new Set(l.map(i => show(i, 'No_BL') || 'i' + i)).size;
   $('#liv-tours').innerHTML = tourNames.length > 1 ? [`<button class="chip" data-tour="" aria-pressed="${!livTour}">Toutes · <b>${nbBL(items)}</b></button>`, ...tourNames.map(t => `<button class="chip" data-tour="${esc(t)}" aria-pressed="${livTour === t}">${esc(t)} · <b>${nbBL(tours.get(t))}</b></button>`)].join('') : '';
+  // alerte : clients de la liste affichée dont la commande n'est pas soldée
+  const parBL = new Map();
+  items.filter(i => !livTour || tourOf(i) === livTour).forEach(i => { const k = show(i, 'No_BL') || 'i' + i; if (!parBL.has(k)) parBL.set(k, []); parBL.get(k).push(i); });
+  const nbDu = [...parBL.values()].filter(is => resteDu(is) > 0).length;
+  const alerteDu = nbDu ? `<p class="liv-du">⚠ ${nbDu} livraison${nbDu > 1 ? 's' : ''} avec commande non soldée</p>` : '';
   $('#liv-sum').innerHTML = items.length
-    ? (absent ? `<p class="hint">Aucune livraison ${esc(absent)} ce jour : toutes les tournées sont affichées.</p>` : '') + `<p class="count">${nbBL(items)} livraison${nbBL(items) > 1 ? 's' : ''} · ${items.length} article${items.length > 1 ? 's' : ''} · ${tourNames.length} tournée${tourNames.length > 1 ? 's' : ''}</p>`
+    ? (absent ? `<p class="hint">Aucune livraison ${esc(absent)} ce jour : toutes les tournées sont affichées.</p>` : '') + `<p class="count">${nbBL(items)} livraison${nbBL(items) > 1 ? 's' : ''} · ${items.length} article${items.length > 1 ? 's' : ''} · ${tourNames.length} tournée${tourNames.length > 1 ? 's' : ''}</p>` + alerteDu
     : `<div class="list"><div class="empty">Aucune livraison prévue ${rel ? dayLabel(livDay).toLowerCase() : 'le ' + fmtSerial(livDay)}.${up.length ? ' Touchez une date ci-dessus pour voir les prochaines.' : ''}</div></div>`;
   // liste par tournée puis par BL (client)
   const html = tourNames.filter(t => !livTour || t === livTour).map(t => {
@@ -1835,8 +1849,8 @@ function renderLiv() {
     const slot = is => Math.min(...is.map(creneauMin));
     const blHTML = [...bls.entries()].sort((a, b) => (slot(a[1]) - slot(b[1])) || (show(a[1][0], 'Nom_Client') || '').localeCompare(show(b[1][0], 'Nom_Client') || '', 'fr')).map(([k, is], n) => {
       const f = is.find(i => isFinite(creneauMin(i))) ?? is[0];
-      const cr = slotText(f);
-      return `<div class="bl"><div class="bl-h">${D.creneau ? `<span class="slot${cr ? '' : ' vide'}">${cr ? esc(cr) : 'Créneau ?'}</span>` : ''}<span class="cli">${esc(show(f, 'Nom_Client') || 'Client non renseigné')}</span><span class="meta">${[show(f, 'Ville_Client') ? '<b class="ville">' + esc(((show(f, 'CP_Client') || '') + ' ' + show(f, 'Ville_Client')).trim()) + '</b>' : '', esc(show(f, 'Magasin'))].filter(Boolean).join(' · ')}</span><span class="meta">${[show(f, 'No_BL') ? 'BL <span class="mono">' + esc(show(f, 'No_BL')) + '</span>' : '', show(f, 'No_cde_client') ? 'Cde <span class="mono">' + esc(show(f, 'No_cde_client')) + '</span>' : ''].filter(Boolean).join(' · ')}</span></div>
+      const cr = slotText(f), du = resteDu(is);
+      return `<div class="bl"><div class="bl-h">${D.creneau ? `<span class="slot${cr ? '' : ' vide'}">${cr ? esc(cr) : 'Créneau ?'}</span>` : ''}<span class="cli">${esc(show(f, 'Nom_Client') || 'Client non renseigné')}</span><span class="meta">${[show(f, 'Ville_Client') ? '<b class="ville">' + esc(((show(f, 'CP_Client') || '') + ' ' + show(f, 'Ville_Client')).trim()) + '</b>' : '', esc(show(f, 'Magasin'))].filter(Boolean).join(' · ')}</span><span class="meta">${[show(f, 'No_BL') ? 'BL <span class="mono">' + esc(show(f, 'No_BL')) + '</span>' : '', show(f, 'No_cde_client') ? 'Cde <span class="mono">' + esc(show(f, 'No_cde_client')) + '</span>' : ''].filter(Boolean).join(' · ')}</span></div>${du > 0 ? `<div class="bl-du">⚠ Commande non soldée · reste ${esc(fmtEUR(du))} TTC</div>` : ''}
         ${is.map(i => `<button class="item" data-fiche="${i}"><span class="t">${esc(show(i, 'Modele') || show(i, 'Article'))}</span><span class="m"><span class="mono">${esc(show(i, 'No_Stock'))}</span>${show(i, 'Article') && show(i, 'Modele') ? ' · ' + esc(show(i, 'Article')) : ''}</span><span class="r">${show(i, 'Etat_Stock') !== 'Livraison en cours' ? etatPill(i) : ''}${isDemoMag(i) && !zoneOf(i) ? '<span class="loc vide">En magasin (démo)</span>' : `<span class="loc${zoneOf(i) ? '' : ' vide'}">${esc(zoneOf(i) || 'Sans localité')}</span>`}</span></button>`).join('')}</div>`;
     }).join('');
     const tot = montantHT(tours.get(t));
